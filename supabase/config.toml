@@ -1,0 +1,43 @@
+# Supabase local development & deployment configuration for Work Tracker
+
+project_id = "work-tracker"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "worktracker://auth-callback"
+enable_signup = false
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+
+[realtime]
+enabled = true
+
+[functions.create-staff-account]
+verify_jwt = true
+
+[functions.ping-staff]
+verify_jwt = true
+
+[functions.ping-all-on-shift]
+verify_jwt = true
+
+[functions.check-late-shifts]
+verify_jwt = false
+
+[functions.prune-old-locations]
+verify_jwt = false

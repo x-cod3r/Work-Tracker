@@ -1,0 +1,17 @@
+# Environment & secrets (never commit credentials or keys)
+.env
+.env.*
+*.jks
+*.keystore
+key.properties
+app/android/app/google-services.json
+
+# Supabase local artifacts
+supabase/.temp/
+supabase/.branches/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

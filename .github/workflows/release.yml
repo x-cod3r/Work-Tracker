@@ -1,0 +1,72 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Restore optional Firebase google-services.json secret
+        if: ${{ secrets.GOOGLE_SERVICES_JSON_B64 != '' }}
+        run: |
+          echo "${{ secrets.GOOGLE_SERVICES_JSON_B64 }}" | base64 -d > android/app/google-services.json
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze & Test
+        run: |
+          flutter analyze --fatal-infos
+          flutter test
+
+      - name: Build Android Release APK
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: |
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL="${{ secrets.SUPABASE_URL }}" \
+            --dart-define=SUPABASE_ANON_KEY="${{ secrets.SUPABASE_ANON_KEY }}" \
+            --dart-define=GOOGLE_MAPS_API_KEY="${{ secrets.GOOGLE_MAPS_API_KEY }}"
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/work-tracker-android.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: Work Tracker ${{ inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          body: |
+            ### Work Tracker Android Release
+
+            1. Download and install **`work-tracker-android.apk`** on Android (Android 7.0+ / SDK 24+).
+            2. Open the app — either tap **Connect Your Supabase Project** on the Login screen to enter your live Supabase URL & Anon/Publishable Key directly from the app UX, or explore immediately in **Cairo & Giza Demo Mode**.
+            3. Sign in as Senior Manager to configure your 500 m HQ geofence, shift templates, staff accounts, and home visits in-app.
+          files: |
+            app/build/app/outputs/flutter-apk/work-tracker-android.apk
