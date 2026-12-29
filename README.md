@@ -5,14 +5,14 @@ Shift-attendance, HQ 500 m geofence check-in, on-demand Ping, and home-visit ope
 - **Specification:** [`project.md`](project.md) (v1.1)
 - **Implementation Plan:** [`PLAN.md`](PLAN.md)
 - **Backend:** Supabase Free tier (Postgres + Auth + Realtime + Edge Functions) + Firebase Cloud Messaging (FCM v1 push)
-- **Client:** Flutter (Android first, `minSdk 24`, `targetSdk 35`) with Google Maps SDK
+- **Client:** Flutter (Android first, `minSdk 24`, `targetSdk 35`) with **OpenStreetMap (`flutter_map`)** — zero API key or credit card required
 
 ---
 
 ## Features Implemented
 
 ### Senior Manager
-- **Live Team Board & Google Map:** List and map toggle, Cairo/Giza/Late/On-Shift/Needs-Attention filters, battery %, location age, accuracy circle, mock-GPS & impossible-travel alerts.
+- **Live Team Board & OpenStreetMap:** List and interactive map toggle, Cairo/Giza/Late/On-Shift/Needs-Attention filters, 500 m HQ geofence circle, staff pins, battery %, location age, GPS accuracy circles, mock-GPS & impossible-travel alerts.
 - **On-Demand Ping & Bulk Ping All:** 60-second per-staff rate limit, explicit failure states (`no_response`, `location_off`, `permission_denied`, `gps_timeout`, `outside_shift`), audit logged.
 - **Shifts & Attendance:** Shift templates, roster assignment, per-shift optional 15/30-min periodic tracking, manual overrides with mandatory audit reason, RFC 4180 **CSV export**.
 - **Home Visits:** Operational patient reference codes (no medical data), Cairo/Giza area, overdue highlighting, full timestamped status history.
@@ -84,26 +84,19 @@ Pushing a version tag (e.g. `git tag v0.1.0 && git push origin v0.1.0`) or runni
 2. Add an Android app with package name `com.worktracker.work_tracker` and place `google-services.json` in `app/android/app/google-services.json`.
 3. Download a Firebase Service Account JSON key (Project Settings → Service Accounts) and set it as `FCM_SERVICE_ACCOUNT_JSON` in Supabase Edge Function secrets.
 
-### 3. Google Maps SDK (Android)
-1. In Google Cloud Console, enable **Maps SDK for Android** on a billing-enabled project (native Android map loads are unlimited free; do not enable paid Places/Geocoding/Routes APIs).
-2. Restrict the API key to Android package `com.worktracker.work_tracker` + your signing SHA-1.
-
-### 4. Build Android APK or Play App Bundle
+### 3. Build Android APK or Play App Bundle
 ```bash
 cd app
-export GOOGLE_MAPS_API_KEY="YOUR_RESTRICTED_ANDROID_MAPS_KEY"
 
-# Direct Pilot APK
+# Direct Pilot APK (connect to Supabase inside the app UX, or pass dart-defines)
 flutter build apk --release \
   --dart-define=SUPABASE_URL=https://<ref>.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=<anon-key> \
-  --dart-define=GOOGLE_MAPS_API_KEY=$GOOGLE_MAPS_API_KEY
+  --dart-define=SUPABASE_ANON_KEY=<anon-key>
 
 # Play Store Closed Testing App Bundle
 flutter build appbundle --release \
   --dart-define=SUPABASE_URL=https://<ref>.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=<anon-key> \
-  --dart-define=GOOGLE_MAPS_API_KEY=$GOOGLE_MAPS_API_KEY
+  --dart-define=SUPABASE_ANON_KEY=<anon-key>
 ```
 
 ### Operational Notes (Supabase Free Tier)

@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/config/app_config.dart';
 import '../../core/config/runtime_config_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/app_providers.dart';
@@ -352,21 +351,21 @@ class _BackendSetupScreenState extends ConsumerState<BackendSetupScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Native Android Build Capabilities',
+                    'Map & App Capabilities',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Android requires Google Maps and Firebase config files at APK build time. You can still configure HQ coordinates, 500 m geofence, shifts, visits, and live Supabase sync right inside this app.',
+                    'Live Cairo & Giza maps, HQ coordinates, 500 m geofence, shifts, visits, and Supabase sync are all configurable directly inside this app.',
                     style: TextStyle(fontSize: 12, color: Color(0xFF475569)),
                   ),
                   const SizedBox(height: 10),
-                  _CapabilityRow(
-                    title: 'Google Maps SDK Key',
-                    enabled: AppConfig.isGoogleMapsConfigured,
-                    enabledText: 'Bundled in APK',
-                    disabledText:
-                        'Using coordinate overview (set GOOGLE_MAPS_API_KEY secret in GitHub to enable tiles)',
+                  const _CapabilityRow(
+                    title: 'OpenStreetMap (Interactive Map)',
+                    enabled: true,
+                    enabledText:
+                        'Active out-of-the-box (free, zero API key or credit card required)',
+                    disabledText: '',
                   ),
                   const Divider(height: 16),
                   const _CapabilityRow(

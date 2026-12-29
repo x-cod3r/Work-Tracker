@@ -12,11 +12,6 @@ class AppConfig {
     defaultValue: '',
   );
 
-  static const String googleMapsApiKey = String.fromEnvironment(
-    'GOOGLE_MAPS_API_KEY',
-    defaultValue: '',
-  );
-
   static const bool forceDemoMode = bool.fromEnvironment(
     'DEMO_MODE',
     defaultValue: false,
@@ -28,6 +23,4 @@ class AppConfig {
       !forceDemoMode &&
       supabaseUrl.trim().isNotEmpty &&
       supabaseAnonKey.trim().isNotEmpty;
-
-  static bool get isGoogleMapsConfigured => googleMapsApiKey.trim().isNotEmpty;
 }

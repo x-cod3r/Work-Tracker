@@ -1,11 +1,8 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/time_utils.dart';
 import '../../core/widgets/status_badge.dart';
@@ -533,10 +530,9 @@ class _StaffBoardCard extends StatelessWidget {
   }
 }
 
-/// Renders native Google Maps SDK on Android when GOOGLE_MAPS_API_KEY is
-/// configured, and falls back to an interactive Cairo & Giza pin board when
-/// running without an API key or in widget tests.
-class _TeamMapView extends StatelessWidget {
+/// Interactive OpenStreetMap view (zero API keys / zero billing required).
+/// Displays HQ 500 m geofence circles, staff markers, and GPS accuracy circles.
+class _TeamMapView extends StatefulWidget {
   const _TeamMapView({
     required this.staff,
     required this.hqs,
@@ -550,154 +546,207 @@ class _TeamMapView extends StatelessWidget {
   final ValueChanged<UserProfile> onSelectStaff;
 
   @override
+  State<_TeamMapView> createState() => _TeamMapViewState();
+}
+
+class _TeamMapViewState extends State<_TeamMapView> {
+  final MapController _mapController = MapController();
+
+  LatLng get _initialCenter => widget.hqs.isNotEmpty
+      ? LatLng(widget.hqs.first.lat, widget.hqs.first.lng)
+      : const LatLng(30.0080, 31.2357);
+
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final canUseGoogleMaps =
-        !kIsWeb && Platform.isAndroid && AppConfig.isGoogleMapsConfigured;
+    final positioned = widget.staff.where((s) => s.hasLocation).toList();
 
-    if (canUseGoogleMaps) {
-      final initialCenter = hqs.isNotEmpty
-          ? LatLng(hqs.first.lat, hqs.first.lng)
-          : const LatLng(30.0080, 31.2357);
-
-      final markers = <Marker>{
-        for (final hq in hqs)
-          Marker(
-            markerId: MarkerId('hq_${hq.id}'),
-            position: LatLng(hq.lat, hq.lng),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              BitmapDescriptor.hueAzure,
-            ),
-            infoWindow: InfoWindow(
-              title: hq.name,
-              snippet: 'HQ Geofence (${hq.radiusM} m radius)',
-            ),
+    final circles = <CircleMarker>[
+      for (final hq in widget.hqs)
+        CircleMarker(
+          point: LatLng(hq.lat, hq.lng),
+          radius: hq.radiusM.toDouble(),
+          useRadiusInMeter: true,
+          color: AppTheme.primaryTeal.withValues(alpha: 0.14),
+          borderColor: AppTheme.primaryTeal,
+          borderStrokeWidth: 2,
+        ),
+      for (final s in positioned)
+        if (s.lastAccuracyM != null && s.lastAccuracyM! > 0)
+          CircleMarker(
+            point: LatLng(s.lastLat!, s.lastLng!),
+            radius: s.lastAccuracyM!,
+            useRadiusInMeter: true,
+            color: (s.hasSpoofingFlag ? AppTheme.dangerRed : AppTheme.infoBlue)
+                .withValues(alpha: 0.15),
+            borderColor:
+                s.hasSpoofingFlag ? AppTheme.dangerRed : AppTheme.infoBlue,
+            borderStrokeWidth: 1.5,
           ),
-        for (final s in staff)
-          if (s.hasLocation)
-            Marker(
-              markerId: MarkerId('staff_${s.id}'),
-              position: LatLng(s.lastLat!, s.lastLng!),
-              icon: BitmapDescriptor.defaultMarkerWithHue(
-                s.hasSpoofingFlag
-                    ? BitmapDescriptor.hueRed
-                    : BitmapDescriptor.hueGreen,
-              ),
-              infoWindow: InfoWindow(
-                title: s.name,
-                snippet:
-                    '${shiftByStaff[s.id]?.status.label ?? 'Scheduled'} • ${TimeUtils.relativeAge(s.lastLocationAt)}',
-                onTap: () => onSelectStaff(s),
-              ),
-            ),
-      };
+    ];
 
-      final circles = <Circle>{
-        for (final hq in hqs)
-          Circle(
-            circleId: CircleId('hq_circle_${hq.id}'),
-            center: LatLng(hq.lat, hq.lng),
-            radius: hq.radiusM.toDouble(),
-            fillColor: AppTheme.primaryTeal.withValues(alpha: 0.14),
-            strokeColor: AppTheme.primaryTeal,
-            strokeWidth: 2,
-          ),
-        for (final s in staff)
-          if (s.hasLocation && s.lastAccuracyM != null)
-            Circle(
-              circleId: CircleId('acc_${s.id}'),
-              center: LatLng(s.lastLat!, s.lastLng!),
-              radius: s.lastAccuracyM!,
-              fillColor: AppTheme.infoBlue.withValues(alpha: 0.12),
-              strokeColor: AppTheme.infoBlue,
-              strokeWidth: 1,
-            ),
-      };
-
-      return GoogleMap(
-        initialCameraPosition: CameraPosition(target: initialCenter, zoom: 11.5),
-        markers: markers,
-        circles: circles,
-        myLocationButtonEnabled: false,
-      );
-    }
-
-    // Interactive Cairo & Giza map preview fallback when API key is not set
-    final positioned = staff.where((s) => s.hasLocation).toList();
-    return Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppTheme.infoBlue.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: AppTheme.infoBlue.withValues(alpha: 0.25),
-              ),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.map_outlined, color: AppTheme.infoBlue),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Google Maps SDK is wired for Android builds. Supply --dart-define=GOOGLE_MAPS_API_KEY=... for live map tiles; showing Cairo & Giza coordinate overview below.',
-                    style: TextStyle(fontSize: 12),
+    final markers = <Marker>[
+      for (final hq in widget.hqs)
+        Marker(
+          point: LatLng(hq.lat, hq.lng),
+          width: 150,
+          height: 54,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryDark,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '${hq.name} (${hq.radiusM}m)',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
                   ),
+                ),
+              ),
+              const Icon(
+                Icons.apartment_rounded,
+                color: AppTheme.primaryTeal,
+                size: 26,
+              ),
+            ],
+          ),
+        ),
+      for (final s in positioned)
+        Marker(
+          point: LatLng(s.lastLat!, s.lastLng!),
+          width: 136,
+          height: 60,
+          child: GestureDetector(
+            onTap: () => widget.onSelectStaff(s),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: s.hasSpoofingFlag
+                        ? AppTheme.dangerRed
+                        : (widget.shiftByStaff[s.id]?.status ==
+                                ShiftStatus.checkedIn
+                            ? AppTheme.primaryTeal
+                            : AppTheme.infoBlue),
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x33000000),
+                        blurRadius: 4,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    s.name.split(' ').first,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.location_on,
+                  size: 28,
+                  color: s.hasSpoofingFlag
+                      ? AppTheme.dangerRed
+                      : (widget.shiftByStaff[s.id]?.status ==
+                              ShiftStatus.checkedIn
+                          ? AppTheme.primaryTeal
+                          : AppTheme.infoBlue),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: ListView(
-              children: [
-                for (final hq in hqs)
-                  Card(
-                    color: const Color(0xFFF0FDFA),
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: AppTheme.primaryTeal,
-                        child: Icon(Icons.apartment, color: Colors.white),
-                      ),
-                      title: Text(
-                        hq.name,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text(
-                        'HQ Geofence: ${hq.radiusM} m • (${hq.lat.toStringAsFixed(4)}, ${hq.lng.toStringAsFixed(4)})',
-                      ),
-                    ),
-                  ),
-                for (final s in positioned)
-                  Card(
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: s.hasSpoofingFlag
-                            ? AppTheme.dangerRed
-                            : AppTheme.infoBlue,
-                        child: const Icon(
-                          Icons.person_pin_circle,
-                          color: Colors.white,
-                        ),
-                      ),
-                      title: Text(
-                        s.name,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text(
-                        '${s.lastLat!.toStringAsFixed(4)}, ${s.lastLng!.toStringAsFixed(4)} • ±${s.lastAccuracyM?.round() ?? 0} m • ${TimeUtils.relativeAge(s.lastLocationAt)}',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => onSelectStaff(s),
-                    ),
-                  ),
-              ],
+        ),
+    ];
+
+    return Stack(
+      children: [
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: _initialCenter,
+            initialZoom: 11.8,
+            minZoom: 5,
+            maxZoom: 18,
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.worktracker.work_tracker',
+            ),
+            CircleLayer(circles: circles),
+            MarkerLayer(markers: markers),
+          ],
+        ),
+        Positioned(
+          top: 12,
+          right: 12,
+          child: Column(
+            children: [
+              FloatingActionButton.small(
+                heroTag: 'map_recenter_hq',
+                tooltip: 'Center on HQ',
+                onPressed: () => _mapController.move(_initialCenter, 13.5),
+                child: const Icon(Icons.apartment),
+              ),
+              const SizedBox(height: 8),
+              FloatingActionButton.small(
+                heroTag: 'map_zoom_in',
+                tooltip: 'Zoom in',
+                onPressed: () => _mapController.move(
+                  _mapController.camera.center,
+                  _mapController.camera.zoom + 1,
+                ),
+                child: const Icon(Icons.add),
+              ),
+              const SizedBox(height: 6),
+              FloatingActionButton.small(
+                heroTag: 'map_zoom_out',
+                tooltip: 'Zoom out',
+                onPressed: () => _mapController.move(
+                  _mapController.camera.center,
+                  _mapController.camera.zoom - 1,
+                ),
+                child: const Icon(Icons.remove),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          left: 10,
+          bottom: 10,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.9),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              '© OpenStreetMap contributors • ${positioned.length} staff located',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF334155)),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

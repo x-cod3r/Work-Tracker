@@ -271,9 +271,9 @@ strict role-based routing after sign-in (`senior_manager` vs `staff`).
 - **Key Packages:**
   - `supabase_flutter` — Auth, Postgres, Realtime, Edge Functions.
   - `firebase_core`, `firebase_messaging` — FCM push & high-priority ping wake.
-  - `google_maps_flutter` — Native Google Maps SDK (owner decision 2026-12-29;
-    avoid paid Places/Geocoding/Routes/Map-ID SKUs so native map loads remain
-    free within quota).
+  - `flutter_map`, `latlong2` — OpenStreetMap interactive maps (owner decision
+    2026-12-29: zero billing account or API key required, works out of the box
+    with HQ 500 m geofence circles and GPS accuracy circles).
   - `geolocator` — High-accuracy & balanced GPS fixes, mock detection.
   - `flutter_foreground_task` — Android foreground service during shift with
     persistent notification (`"Work Tracker — On Shift"`).
@@ -480,7 +480,9 @@ for Ping wake-ups and notifications.
 ## 12. Decisions Log
 
 1. **Backend:** Supabase Free plan + FCM push (**Owner decision 2026-12-29**, §5.2).
-2. **Maps:** Google Maps SDK (`google_maps_flutter`) (**Owner decision 2026-12-29**, §5.1).
+2. **Maps:** OpenStreetMap (`flutter_map`) (**Owner decision 2026-12-29** —
+   switched from Google Maps SDK to avoid Google Cloud billing card / API key
+   requirements, §5.1).
 3. **HQ radius:** **500 m** default, configurable per HQ (**Owner decision 2026-12-29**, §4.3).
 4. **HQ exit rule:** *MVP default (configurable in Team Settings):* "left HQ"
    during shift; auto check-out if exit occurs within 30 min of `planned_end`
