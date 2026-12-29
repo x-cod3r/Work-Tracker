@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.worktracker.work_tracker"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
